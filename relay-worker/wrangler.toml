@@ -13,10 +13,37 @@ invocation_logs = true
 [observability.issues]
 enabled = true
 
+# One cron trigger every 5 minutes. The scheduled handler dispatches:
+#   every run       -> uptime probes (5 sites, 2 consecutive checks to confirm)
+#   minute % 15 = 0 -> security aggregates (Cloudflare GraphQL Analytics)
+#   09:00 Seattle   -> daily digest (KV marker digest-sent:<day> prevents duplicates)
+# This replaces the previous ["0 16 * * *", "0 17 * * *"] digest-only triggers.
 [triggers]
-crons = ["0 16 * * *", "0 17 * * *"]
+crons = ["*/5 * * * *"]
+
+# Non-secret configuration. Secrets go ONLY through `wrangler secret put`:
+#   UPTIME_RELAY_TOKEN, RESEND_API_KEY, GITHUB_TOKEN, ALERT_TO (technical alerts),
+#   DIGEST_TO (Daily status only; no fallback to ALERT_TO),
+#   RESEND_FROM, RESEND_FROM_NAME, CF_ANALYTICS_TOKEN
+[vars]
+# Zone ID of northpacificelectric.com (dashboard > zone overview > API > Zone ID).
+# Identifier, not a credential; placeholder until Gabriel fills it.
+CF_ZONE_TAG = "REPLACE_WITH_NPE_ZONE_ID"
+PROBE_CONFIRMATIONS = "2"
+PROBE_TIMEOUT_MS = "10000"
+SECURITY_WINDOW_MINUTES = "15"
+SECURITY_FIREWALL_EVENTS_THRESHOLD = "50"
+SECURITY_HTTP_403_429_THRESHOLD = "100"
+SECURITY_COOLDOWN_MINUTES = "60"
+SECURITY_FIREWALL_EVENTS_LIMIT = "1000"
+SECURITY_TOP_N = "5"
 
 [[kv_namespaces]]
 binding = "ALERTS"
 id = "a17c658103014972993b491012ca9d13"
-preview_id = "a17c658103014972993b491012ca9d13"
+# Preview namespace must be DIFFERENT from production (audit finding M3).
+# Create it on the Windows machine (do not run from automation):
+#   npx wrangler kv namespace create "ALERTS" --preview
+# then replace the placeholder below with the returned preview id.
+# scripts/check-kv-preview.mjs fails while this is a placeholder or equals id.
+preview_id = "3e82363b679440a7a53fcb32c992dcb7"

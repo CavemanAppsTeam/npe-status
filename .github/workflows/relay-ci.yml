@@ -24,8 +24,8 @@ jobs:
           node-version: "20"
       - name: Syntax check
         run: node --check src/index.js
-      - name: English copy tests
-        run: node --test src/mail-copy.test.js
+      - name: Unit tests (copy, auth, responses, probes, security, logs, KV preview check)
+        run: npm test
       - name: Production health smoke
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         working-directory: .

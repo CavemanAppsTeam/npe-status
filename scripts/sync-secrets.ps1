@@ -27,6 +27,7 @@ $required = @(
   "RESEND_API_KEY",
   "GITHUB_TOKEN",
   "ALERT_TO",
+  "DIGEST_TO",
   "RESEND_FROM",
   "RESEND_FROM_NAME"
 )
