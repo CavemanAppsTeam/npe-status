@@ -5,15 +5,23 @@ Standalone email path for this repository. It does **not** depend on Larry-Brain
 ## Flow
 
 ```text
-Upptime (this repo, GitHub Actions)
-  → POST https://npe-uptime-relay.gabriel-049.workers.dev/?token=…
-  → Cloudflare Worker (relay-worker/) emails via Resend
-  → ops recipients from Worker env (ALERT_TO)
+Cloudflare Worker cron (relay-worker/), every 5 minutes
+  → probes the 5 sites listed in .upptimerc.yml
+  → confirms a change after 2 consecutive checks
+  → "[NPE] DOWN / monitor alert" / "[NPE] UP / monitor recovered" via Resend
+  → ops recipients from Worker secret ALERT_TO
+
+Cloudflare Worker cron (relay-worker/), every 15 minutes (same 5-minute trigger)
+  → Cloudflare GraphQL Analytics (firewallEventsAdaptive + httpRequestsAdaptiveGroups 403/429)
+  → "[NPE] SECURITY / ..." via Resend, aggregates only, cooldown in KV
 
 Daily digest (always, all monitors up or down):
-  Worker cron at 09:00 Seattle time (America/Los_Angeles)
+  Worker cron, 09:00 Seattle time (America/Los_Angeles)
   → sendDailyDigest
   → same recipients
+
+Upptime (GitHub Actions) remains the status page and history.
+Its custom-webhook notification to the relay is NOT used for auth anymore (see below).
 
 Every alert and digest email includes only the monitor results
 (uptime + response time for each site). No Status page, repo, or
@@ -24,13 +32,57 @@ Email is sent **only** through Resend. There is no Mailchannels fallback and no 
 
 Outbound messages are multipart (`text` + `html`) with the same monitor-only copy in both parts.
 
-Uptime probes themselves run on GitHub-hosted runners (not Seattle). See [docs/ops.md](docs/ops.md).
+## Relay authentication
+
+The relay accepts **only** `Authorization: Bearer <UPTIME_RELAY_TOKEN>` (constant-time compare).
+A token in the query string (`?token=...`) is rejected with 401.
+
+Example (no value shown):
+
+```text
+POST https://npe-uptime-relay.gabriel-049.workers.dev/ingest
+Authorization: Bearer <UPTIME_RELAY_TOKEN>
+```
+
+### Upptime custom webhook cannot send headers
+
+Checked in `upptime/uptime-monitor` v1.46.5 (the version pinned in `.github/workflows/uptime.yml`):
+the custom-webhook sender (`src/helpers/notifme.ts`) posts to `NOTIFICATION_CUSTOM_WEBHOOK_URL`
+with only `Content-Type: application/json`. There is no `NOTIFICATION_CUSTOM_WEBHOOK_HEADERS`
+variable in the code, in `action.yml`, or in the Upptime notifications docs.
+
+Consequence: after this change the Upptime webhook would get 401 from the relay. Recommended:
+
+1. Set the GitHub Actions secret `NOTIFICATION_CUSTOM_WEBHOOK` to `false` (or delete it) so Upptime
+   stops calling the relay. Upptime keeps updating the status page.
+2. Relay cron probes are the source of DOWN/UP emails.
+
+Alternatives if Upptime emails are still wanted: a separate workflow owned by this repo (not generated
+by Upptime) that runs `curl -H "Authorization: Bearer $UPTIME_RELAY_TOKEN"`; or upgrading Upptime if a
+future release adds webhook headers (none found in v1.46.5).
 
 ## English-only outbound copy
 
 The Worker authors every outbound subject and body in English. Webhook or API caller text is used only to classify the alert as UP, DOWN, or generic. Raw caller strings (including Portuguese Upptime secrets such as `NOTIFICATIONS_DOWN_MESSAGE` / `NOTIFICATIONS_UP_MESSAGE`) are never pasted into the email.
 
 `POST /digest` always sends the fixed English daily digest. Custom `summary` / `text` bodies are ignored.
+
+## Manual test alerts ("(test)")
+
+Authenticated `POST /test-alert` with JSON body `{ "kind": "down" }`, `{ "kind": "up" }` or
+`{ "kind": "security" }` sends one email with ` (test)` appended to the subject. It never runs by
+itself. The security test uses synthetic aggregates and does not call the Cloudflare API.
+
+| kind | Subject |
+| --- | --- |
+| `down` | `[NPE] DOWN / monitor alert (test)` |
+| `up` | `[NPE] UP / monitor recovered (test)` |
+| `security` | `[NPE] SECURITY / firewall-events, http-403-429 (test)` |
+
+## HTTP responses
+
+Relay responses that involve sending email return only `{ ok, id, provider }` (or `{ ok, provider }`
+when there is no alert id). The Resend response body is never returned or logged.
 
 ## Verify last digest
 
@@ -44,22 +96,19 @@ Authenticated `GET /digest-status` returns the latest `digest-sent:*` marker fro
 
 ## Secrets (protected, outside git)
 
-Keep tokens and recipient emails in a local secrets file outside git. Sync with:
+Worker secrets are set only with `npx wrangler secret put <NAME>` from the Windows machine.
+They are never written to `wrangler.toml`, committed, or added to the Upptime `SECRETS_CONTEXT`.
 
-```powershell
-powershell -File scripts/sync-secrets.ps1
-cd relay-worker
-npx wrangler deploy
-```
+Worker secrets: `UPTIME_RELAY_TOKEN`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `ALERT_TO`, `RESEND_FROM`, `RESEND_FROM_NAME`, `CF_ANALYTICS_TOKEN`.
 
-`sync-secrets.ps1` finishes with `scripts/smoke-relay-health.ps1` (`GET /health`, `recipientCount >= 1`).
+Non-secret vars in `relay-worker/wrangler.toml`: `CF_ZONE_TAG` (zone ID placeholder), `PROBE_*`, `SECURITY_*`.
 
-Required keys: `UPTIME_RELAY_TOKEN`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `ALERT_TO`, `RESEND_FROM`, `RESEND_FROM_NAME`.
+`scripts/sync-secrets.ps1` finishes with `scripts/smoke-relay-health.ps1` (`GET /health`, `recipientCount >= 1`).
 
 ## GitHub Actions secrets (this repo)
 
 | Name | Purpose |
 | --- | --- |
 | `GH_PAT` | Token Upptime uses to push history/graphs/site (see [docs/ops.md](docs/ops.md)) |
-| `NOTIFICATION_CUSTOM_WEBHOOK` | `true` |
-| `NOTIFICATION_CUSTOM_WEBHOOK_URL` | Relay URL with `?token=<UPTIME_RELAY_TOKEN>` (never commit the real token) |
+| `NOTIFICATION_CUSTOM_WEBHOOK` | Set to `false` (Upptime cannot send the Bearer header; see above) |
+| `NOTIFICATION_CUSTOM_WEBHOOK_URL` | Relay URL **without** query string, e.g. `https://npe-uptime-relay.gabriel-049.workers.dev/` (never append `?token=`) |
