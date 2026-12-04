@@ -3,9 +3,10 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
-const script = new URL("../scripts/check-kv-preview.mjs", import.meta.url).pathname;
+const script = fileURLToPath(new URL("../scripts/check-kv-preview.mjs", import.meta.url));
 
 function run(toml) {
   const dir = mkdtempSync(join(tmpdir(), "kvcheck-"));

@@ -14,7 +14,7 @@ const T0 = "2026-12-04T12:00:00.000Z";
 
 describe("Probe targets match .upptimerc.yml", () => {
   it("has the same 5 sites (name + url) in the same order", () => {
-    const yml = readFileSync(new URL("../../.upptimerc.yml", import.meta.url), "utf8");
+    const yml = readFileSync(new URL("../../.upptimerc.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const sites = [];
     const re = /^\s*-\s*name:\s*(.+)\n\s*url:\s*(\S+)/gm;
     let m;
