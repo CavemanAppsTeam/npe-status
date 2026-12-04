@@ -22,7 +22,8 @@ enabled = true
 crons = ["*/5 * * * *"]
 
 # Non-secret configuration. Secrets go ONLY through `wrangler secret put`:
-#   UPTIME_RELAY_TOKEN, RESEND_API_KEY, GITHUB_TOKEN, ALERT_TO,
+#   UPTIME_RELAY_TOKEN, RESEND_API_KEY, GITHUB_TOKEN, ALERT_TO (technical alerts),
+#   DIGEST_TO (Daily status only; no fallback to ALERT_TO),
 #   RESEND_FROM, RESEND_FROM_NAME, CF_ANALYTICS_TOKEN
 [vars]
 # Zone ID of northpacificelectric.com (dashboard > zone overview > API > Zone ID).

@@ -9,7 +9,7 @@ Cloudflare Worker cron (relay-worker/), every 5 minutes
   → probes the 5 sites listed in .upptimerc.yml
   → confirms a change after 2 consecutive checks
   → "[NPE] DOWN / monitor alert" / "[NPE] UP / monitor recovered" via Resend
-  → ops recipients from Worker secret ALERT_TO
+  → technical-alert recipients from Worker secret ALERT_TO (the Daily status uses DIGEST_TO)
 
 Cloudflare Worker cron (relay-worker/), every 15 minutes (same 5-minute trigger)
   → Cloudflare GraphQL Analytics (firewallEventsAdaptive + httpRequestsAdaptiveGroups 403/429)
@@ -92,14 +92,14 @@ Authenticated `GET /digest-status` returns the latest `digest-sent:*` marker fro
 
 | Setting | Value |
 | --- | --- |
-| From / To | Worker secrets `RESEND_FROM`, `RESEND_FROM_NAME`, `ALERT_TO` (not stored in this repo) |
+| From / To | Worker secrets `RESEND_FROM`, `RESEND_FROM_NAME`, `ALERT_TO` (DOWN/UP/SECURITY/test alerts), `DIGEST_TO` (Daily status only) (not stored in this repo) |
 
 ## Secrets (protected, outside git)
 
 Worker secrets are set only with `npx wrangler secret put <NAME>` from the Windows machine.
 They are never written to `wrangler.toml`, committed, or added to the Upptime `SECRETS_CONTEXT`.
 
-Worker secrets: `UPTIME_RELAY_TOKEN`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `ALERT_TO`, `RESEND_FROM`, `RESEND_FROM_NAME`, `CF_ANALYTICS_TOKEN`.
+Worker secrets: `UPTIME_RELAY_TOKEN`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `ALERT_TO`, `DIGEST_TO`, `RESEND_FROM`, `RESEND_FROM_NAME`, `CF_ANALYTICS_TOKEN`.
 
 Non-secret vars in `relay-worker/wrangler.toml`: `CF_ZONE_TAG` (zone ID placeholder), `PROBE_*`, `SECURITY_*`.
 
@@ -112,3 +112,10 @@ Non-secret vars in `relay-worker/wrangler.toml`: `CF_ZONE_TAG` (zone ID placehol
 | `GH_PAT` | Token Upptime uses to push history/graphs/site (see [docs/ops.md](docs/ops.md)) |
 | `NOTIFICATION_CUSTOM_WEBHOOK` | Set to `false` (Upptime cannot send the Bearer header; see above) |
 | `NOTIFICATION_CUSTOM_WEBHOOK_URL` | Relay URL **without** query string, e.g. `https://npe-uptime-relay.gabriel-049.workers.dev/` (never append `?token=`) |
+
+## Recipients (fail closed)
+
+- `ALERT_TO` receives every technical alert: DOWN, UP, SECURITY, `/test-alert`, `/email`, `/ingest`.
+- `DIGEST_TO` receives only the Daily status. Alerts never read it, and the digest never reads `ALERT_TO`.
+- No address lives in the repo or as a code default. If the list for a channel is empty or unset, nothing is sent and the only log is `{"event":"missing_recipient","channel":"alert|digest"}`.
+- Set both with `wrangler secret put` (value typed at the prompt) before deploying this version.

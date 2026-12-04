@@ -4,6 +4,7 @@ export const FAKE = {
   resend: "resend-test-key-not-real",
   cf: "cf-analytics-test-token-not-real",
   to: "ops@example.com,alerts@example.com",
+  digestTo: "digest-only@example.com",
   from: "alerts@example.com",
 };
 
@@ -34,6 +35,7 @@ export function testEnv(overrides = {}) {
     UPTIME_RELAY_TOKEN: FAKE.relay,
     RESEND_API_KEY: FAKE.resend,
     ALERT_TO: FAKE.to,
+    DIGEST_TO: FAKE.digestTo,
     RESEND_FROM: FAKE.from,
     RESEND_FROM_NAME: "NPE Status",
     ...overrides,

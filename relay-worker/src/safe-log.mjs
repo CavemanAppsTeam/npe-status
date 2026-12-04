@@ -22,6 +22,7 @@ const ALLOWED_FIELDS = new Set([
   "truncated",
   "kind",
   "test",
+  "channel",
 ]);
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;

@@ -21,7 +21,7 @@
  * Outbound mail bodies are Worker-authored English only. Caller text is never pasted.
  *
  * Secrets (Wrangler): UPTIME_RELAY_TOKEN, RESEND_API_KEY, GITHUB_TOKEN,
- *                     ALERT_TO, RESEND_FROM, RESEND_FROM_NAME, CF_ANALYTICS_TOKEN
+ *                     ALERT_TO, DIGEST_TO, RESEND_FROM, RESEND_FROM_NAME, CF_ANALYTICS_TOKEN
  * Vars (wrangler.toml, non-secret): CF_ZONE_TAG, PROBE_*, SECURITY_*
  * Local copies live in a secrets file outside git (see scripts/sync-secrets.ps1).
  */
@@ -44,8 +44,18 @@ export function parseAlertRecipients(raw) {
     .filter(Boolean);
 }
 
-export function mailConfigFromEnv(env) {
-  const to = parseAlertRecipients(env.ALERT_TO);
+/**
+ * Recipient lists come ONLY from Worker secrets/env, never from code:
+ *   ALERT_TO  -> technical alerts (DOWN, UP, SECURITY, /test-alert, /email, /ingest)
+ *   DIGEST_TO -> Daily status digest
+ * The two are independent: alerts never read DIGEST_TO and the digest never
+ * reads ALERT_TO. There is no default address; a missing list fails closed.
+ */
+export const MAIL_CHANNELS = Object.freeze({ alert: "ALERT_TO", digest: "DIGEST_TO" });
+
+export function mailConfigFromEnv(env, channel = "alert") {
+  const varName = MAIL_CHANNELS[channel];
+  const to = varName ? parseAlertRecipients(env[varName]) : [];
   const fromEmail = String(env.RESEND_FROM || "").trim();
   const fromName = String(env.RESEND_FROM_NAME || "NPE Status").trim() || "NPE Status";
   return { to, fromEmail, fromName };
@@ -127,11 +137,16 @@ export function composeEmailHtml(text) {
   ].join("\n");
 }
 
-async function sendResend(env, subject, text) {
+async function sendResend(env, subject, text, channel = "alert") {
+  // Fail closed: no recipient list for this channel -> nothing is sent and the
+  // only thing logged is the fixed event name (never an address).
+  const { to, fromEmail, fromName } = mailConfigFromEnv(env, channel);
+  if (!to.length) {
+    safeLog("warn", "missing_recipient", { channel });
+    return { ok: false, skipped: "missing_recipient" };
+  }
   const key = String(env.RESEND_API_KEY || "").trim();
   if (!key) return { ok: false, skipped: "no-resend-key" };
-  const { to, fromEmail, fromName } = mailConfigFromEnv(env);
-  if (!to.length) return { ok: false, skipped: "no-alert-recipients" };
   if (!fromEmail) return { ok: false, skipped: "no-resend-from" };
   const plain = String(text || "").trim();
   const res = await fetch("https://api.resend.com/emails", {
@@ -155,8 +170,14 @@ async function sendResend(env, subject, text) {
   return { ok: true, provider: "resend", id };
 }
 
+/** Technical alerts: recipients from ALERT_TO only. */
 async function sendEmail(env, subject, text) {
-  return sendResend(env, subject, text);
+  return sendResend(env, subject, text, "alert");
+}
+
+/** Daily status digest: recipients from DIGEST_TO only. */
+async function sendDigestEmail(env, subject, text) {
+  return sendResend(env, subject, text, "digest");
 }
 
 const PACIFIC = "America/Los_Angeles";
@@ -230,7 +251,7 @@ async function buildStatusSummary(env) {
 async function sendDailyDigest(env) {
   const { day } = pacificNow();
   const summary = await buildStatusSummary(env);
-  return sendEmail(
+  return sendDigestEmail(
     env,
     `[NPE] Daily status / ${day}`,
     `${composeDigestIntro(day)}\n\n${summary}`,
@@ -367,8 +388,14 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      const { to } = mailConfigFromEnv(env);
-      return json({ ok: true, service: "npe-uptime-relay", recipientCount: to.length });
+      const alert = mailConfigFromEnv(env, "alert").to;
+      const digest = mailConfigFromEnv(env, "digest").to;
+      return json({
+        ok: true,
+        service: "npe-uptime-relay",
+        recipientCount: alert.length,
+        digestRecipientCount: digest.length,
+      });
     }
 
     if (!(await authed(request, env))) return unauthorized();
