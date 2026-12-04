@@ -37,11 +37,58 @@ import {
 } from "./security.mjs";
 import { safeLog } from "./safe-log.mjs";
 
+// Characters that never belong in a recipient list and are typical console
+// debris: C0/C1 controls (incl. CR/LF/TAB), zero-width chars, bidi marks,
+// line/paragraph separators, word joiner and the BOM (U+FEFF).
+const RECIPIENT_JUNK_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2028\u2029\u2060-\u2064\uFEFF]/g;
+// Conservative address: local part of letters/digits/._%+-, dotted domain, alpha TLD.
+const EMAIL_SRC = "[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.[A-Za-z]{2,24}";
+const PLAIN_EMAIL_RE = new RegExp(`^${EMAIL_SRC}$`);
+// "Display Name <email>": name without quotes, angle brackets, @, comma or semicolon.
+const NAMED_EMAIL_RE = new RegExp(`^[^<>"'@,;]{1,64}<${EMAIL_SRC}>$`);
+
+function stripWrappingQuotes(value) {
+  let v = value;
+  for (let i = 0; i < 3; i += 1) {
+    const m = /^(["'])([\s\S]*)\1$/.exec(v);
+    if (!m) break;
+    v = m[2].trim();
+  }
+  return v;
+}
+
+function cleanRecipientText(value) {
+  return stripWrappingQuotes(String(value).replace(RECIPIENT_JUNK_RE, "").replace(/\u00A0/g, " ").trim());
+}
+
+export function isValidRecipient(item) {
+  const v = String(item || "");
+  if (v.length > 320) return false;
+  return PLAIN_EMAIL_RE.test(v) || NAMED_EMAIL_RE.test(v);
+}
+
+/**
+ * Parse a comma-separated recipient list from a secret.
+ * Removes BOM/control/zero-width debris, surrounding whitespace and wrapping
+ * quotes, splits ONLY on commas, and validates every item.
+ * Returns { valid: string[], invalidCount: number }. Never logs values.
+ */
+export function parseRecipients(raw) {
+  const cleaned = cleanRecipientText(raw === undefined || raw === null ? "" : raw);
+  const valid = [];
+  let invalidCount = 0;
+  for (const part of cleaned.split(",")) {
+    const item = cleanRecipientText(part).replace(/\s*</, " <").replace(/^ </, "<");
+    if (!item) continue;
+    if (isValidRecipient(item)) valid.push(item);
+    else invalidCount += 1;
+  }
+  return { valid, invalidCount };
+}
+
+/** Back-compat helper: only the valid recipients. */
 export function parseAlertRecipients(raw) {
-  return String(raw || "")
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
+  return parseRecipients(raw).valid;
 }
 
 /**
@@ -55,10 +102,10 @@ export const MAIL_CHANNELS = Object.freeze({ alert: "ALERT_TO", digest: "DIGEST_
 
 export function mailConfigFromEnv(env, channel = "alert") {
   const varName = MAIL_CHANNELS[channel];
-  const to = varName ? parseAlertRecipients(env[varName]) : [];
+  const { valid: to, invalidCount } = varName ? parseRecipients(env[varName]) : { valid: [], invalidCount: 0 };
   const fromEmail = String(env.RESEND_FROM || "").trim();
   const fromName = String(env.RESEND_FROM_NAME || "NPE Status").trim() || "NPE Status";
-  return { to, fromEmail, fromName };
+  return { to, invalidCount, fromEmail, fromName };
 }
 
 const cors = {
@@ -140,7 +187,11 @@ export function composeEmailHtml(text) {
 async function sendResend(env, subject, text, channel = "alert") {
   // Fail closed: no recipient list for this channel -> nothing is sent and the
   // only thing logged is the fixed event name (never an address).
-  const { to, fromEmail, fromName } = mailConfigFromEnv(env, channel);
+  const { to, invalidCount, fromEmail, fromName } = mailConfigFromEnv(env, channel);
+  if (invalidCount > 0) {
+    // Malformed items are dropped, never sent; only the channel and count are logged.
+    safeLog("warn", "invalid_recipient", { channel, count: invalidCount });
+  }
   if (!to.length) {
     safeLog("warn", "missing_recipient", { channel });
     return { ok: false, skipped: "missing_recipient" };
@@ -388,13 +439,15 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      const alert = mailConfigFromEnv(env, "alert").to;
-      const digest = mailConfigFromEnv(env, "digest").to;
+      const alert = mailConfigFromEnv(env, "alert");
+      const digest = mailConfigFromEnv(env, "digest");
       return json({
         ok: true,
         service: "npe-uptime-relay",
-        recipientCount: alert.length,
-        digestRecipientCount: digest.length,
+        recipientCount: alert.to.length,
+        digestRecipientCount: digest.to.length,
+        alertToValid: alert.to.length > 0 && alert.invalidCount === 0,
+        digestToValid: digest.to.length > 0 && digest.invalidCount === 0,
       });
     }
 

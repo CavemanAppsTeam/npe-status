@@ -117,5 +117,6 @@ Non-secret vars in `relay-worker/wrangler.toml`: `CF_ZONE_TAG` (zone ID placehol
 
 - `ALERT_TO` receives every technical alert: DOWN, UP, SECURITY, `/test-alert`, `/email`, `/ingest`.
 - `DIGEST_TO` receives only the Daily status. Alerts never read it, and the digest never reads `ALERT_TO`.
+- Values are cleaned (BOM, control/zero-width chars, CR/LF, edge spaces, wrapping quotes), split only on commas, and each item must be `email@domain.tld` or `Name <email@domain.tld>`. Invalid items are dropped and logged as `invalid_recipient` (channel + count only). `GET /health` shows `alertToValid` / `digestToValid`.
 - No address lives in the repo or as a code default. If the list for a channel is empty or unset, nothing is sent and the only log is `{"event":"missing_recipient","channel":"alert|digest"}`.
 - Set both with `wrangler secret put` (value typed at the prompt) before deploying this version.
