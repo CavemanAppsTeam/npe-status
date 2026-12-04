@@ -45,4 +45,4 @@ id = "a17c658103014972993b491012ca9d13"
 #   npx wrangler kv namespace create "ALERTS" --preview
 # then replace the placeholder below with the returned preview id.
 # scripts/check-kv-preview.mjs fails while this is a placeholder or equals id.
-preview_id = "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
+preview_id = "3e82363b679440a7a53fcb32c992dcb7"
