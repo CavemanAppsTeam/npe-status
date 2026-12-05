@@ -5,7 +5,7 @@ Standalone email path for this repository. It does **not** depend on Larry-Brain
 ## Flow
 
 ```text
-Cloudflare Worker cron (relay-worker/), every 5 minutes
+Cloudflare Worker cron (relay-worker/), 3x/day at 12, 17 and 22 UTC
   → probes the 5 sites listed in .upptimerc.yml
   → confirms a change after 2 consecutive checks
   → "[NPE] DOWN / monitor alert" / "[NPE] UP / monitor recovered" via Resend

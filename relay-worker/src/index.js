@@ -13,10 +13,10 @@
  * GET  /summary     — preview auto digest text
  * GET  /health      — ok (includes recipientCount)
  * POST /test-alert  — { kind: "down"|"up"|"security" } send one "(test)" email (auth)
- * Cron: every 5 minutes (single cron trigger in wrangler.toml) —
+ * Cron: 3x/day, 12,17,22 UTC (single cron trigger in wrangler.toml) —
  *   every run      : uptime probes on the 5 .upptimerc.yml sites (2 checks to confirm)
  *   minute % 15==0 : security aggregates from Cloudflare GraphQL Analytics
- *   local hour 9   : 09:00 Seattle (America/Los_Angeles) daily digest (KV dedupe)
+ *   first run >= 09:00 Seattle (America/Los_Angeles): daily digest (KV dedupe)
  *
  * Outbound mail bodies are Worker-authored English only. Caller text is never pasted.
  *
@@ -388,9 +388,11 @@ async function sendMonitorTransition(env, kind, target, info = {}) {
   return sendEmail(env, monitorSubject(kind, info.test), composeMonitorTransitionBody(kind, target, info));
 }
 
-async function runDailyDigestIfDue(env) {
-  const { hour, day } = pacificNow();
-  if (hour !== 9) return;
+async function runDailyDigestIfDue(env, now = new Date()) {
+  const { hour, day } = pacificNow(now);
+  // First run at/after 09:00 Seattle (cron runs only 3x/day, and 17 UTC is
+  // 10:00 in PDT), so the digest still goes out once a day year-round.
+  if (hour < 9) return;
   const key = `digest-sent:${day}`;
   if (await env.ALERTS.get(key)) return;
   const email = await sendDailyDigest(env);
@@ -423,7 +425,7 @@ export default {
     if (slots.security) {
       tasks.push(runSecurityCheck(env, { sendEmail, log }));
     }
-    tasks.push(runDailyDigestIfDue(env));
+    tasks.push(runDailyDigestIfDue(env, new Date(scheduledTime)));
 
     const settled = await Promise.allSettled(tasks);
     for (const r of settled) {
