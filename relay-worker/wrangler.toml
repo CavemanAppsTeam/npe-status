@@ -19,8 +19,8 @@ enabled = true
 # The scheduled handler dispatches:
 #   every run       -> uptime probes (5 sites, 2 consecutive checks to confirm)
 #   minute % 15 = 0 -> security aggregates (Cloudflare GraphQL Analytics)
-#   first run at/after 09:00 Seattle -> daily digest (17 UTC in PST, 22 UTC
-#                      in PDT; KV marker digest-sent:<day> prevents duplicates)
+#   first run at/after 09:00 Seattle -> daily digest (17 UTC = 09:00 PST,
+#                      10:00 PDT; KV marker digest-sent:<day> prevents duplicates)
 # This replaces the previous ["0 16 * * *", "0 17 * * *"] digest-only triggers.
 [triggers]
 crons = ["0 12,17,22 * * *"]

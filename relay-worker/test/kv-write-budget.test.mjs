@@ -68,4 +68,33 @@ describe("KV write budget (free plan: 1,000 writes/day)", () => {
     assert.equal(probeStateChanged(a, { ...a, confirmed: "down" }), true);
     assert.equal(probeStateChanged(null, a), true);
   });
+
+  for (const n of [1, 3]) {
+    it(`runProbes with PROBE_CONFIRMATIONS=${n}: DOWN confirmed exactly on check ${n}`, async () => {
+      const env = testEnv({ PROBE_CONFIRMATIONS: String(n) });
+      const original = globalThis.fetch;
+      let up = true;
+      globalThis.fetch = mockFetch([
+        [isResend, resendOk()],
+        [(url) => PROBE_TARGETS.some((t) => t.url === url), () => new Response("x", { status: up ? 200 : 500 })],
+      ]);
+      const sent = [];
+      const send = async (kind, target) => {
+        if (target.slug === "estimate") sent.push(kind);
+        return { ok: true };
+      };
+      try {
+        await runProbes(env, { sendTransition: send }); // baseline up
+        up = false;
+        for (let i = 1; i <= n; i += 1) {
+          await runProbes(env, { sendTransition: send });
+          assert.deepEqual(sent, i < n ? [] : ["down"], `after down check ${i}`);
+        }
+        await runProbes(env, { sendTransition: send }); // still down: no resend
+        assert.deepEqual(sent, ["down"]);
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+  }
 });
