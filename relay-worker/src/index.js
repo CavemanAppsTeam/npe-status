@@ -37,6 +37,7 @@ import {
 } from "./security.mjs";
 import { safeLog } from "./safe-log.mjs";
 import { formatSeattleLabeled } from "./mail-time.mjs";
+import { oneLine } from "./mail-text.mjs";
 
 // Characters that never belong in a recipient list and are typical console
 // debris: C0/C1 controls (incl. CR/LF/TAB), zero-width chars, bidi marks,
@@ -300,11 +301,6 @@ async function githubRawJson(env, path) {
   return res.json().catch(() => null);
 }
 
-/** Collapse whitespace/newlines so a metric value can never split a monitor line. */
-function oneLine(value) {
-  return String(value).replace(/\s+/g, " ").trim().slice(0, 40) || "?";
-}
-
 export const MONITOR_SUMMARY_HEADING = "Monitors:";
 
 async function buildStatusSummary(env) {
@@ -394,9 +390,9 @@ export function monitorSubject(kind, test = false) {
   return `${base}${test ? " (test)" : ""}`;
 }
 
-/** "Confirmed by 1 consecutive check." / "Confirmed by N consecutive checks." (N > 1). */
+/** "Confirmed by 1 consecutive check." / "Confirmed by N consecutive checks." (any N other than 1). */
 export function confirmationsLine(n) {
-  return `Confirmed by ${n} consecutive ${Number(n) > 1 ? "checks" : "check"}.`;
+  return `Confirmed by ${n} consecutive ${Number(n) === 1 ? "check" : "checks"}.`;
 }
 
 export function composeMonitorTransitionBody(kind, target, info = {}) {

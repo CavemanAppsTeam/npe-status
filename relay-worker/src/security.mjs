@@ -19,6 +19,7 @@
 
 import { intVar } from "./probes.mjs";
 import { formatSeattleTime } from "./mail-time.mjs";
+import { oneLine } from "./mail-text.mjs";
 
 export const GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 export const SECURITY_COOLDOWN_KEY = "security:v1:cooldown";
@@ -195,7 +196,9 @@ export function evaluateSecurityThresholds(agg, cfg) {
 
 function lines(title, items) {
   if (!items.length) return [`${title} none`];
-  return [title, ...items.map((i) => `- ${i.key}: ${i.count}`)];
+  // API values (paths, countries, actions, statuses) are collapsed to one line
+  // so a value containing CR/LF cannot split or fake a line in text/plain.
+  return [title, ...items.map((i) => `- ${oneLine(i.key, 200)}: ${oneLine(i.count, 20)}`)];
 }
 
 export function composeSecurityBody({ agg, cfg, start, end, reasons, test = false }) {
