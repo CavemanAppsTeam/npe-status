@@ -252,3 +252,27 @@ describe("html wrapper", () => {
     assert.deepEqual([...html.matchAll(/<div>([^<]*)<\/div>/g)].map((m) => m[1]), ["a", "b"]);
   });
 });
+
+describe("confirmations wording", () => {
+  it("N=1 is singular; N=2 and N=3 are plural (text and html)", async () => {
+    const { confirmationsLine } = await import("../src/index.js");
+    assert.equal(confirmationsLine(1), "Confirmed by 1 consecutive check.");
+    assert.equal(confirmationsLine(2), "Confirmed by 2 consecutive checks.");
+    assert.equal(confirmationsLine(3), "Confirmed by 3 consecutive checks.");
+    for (const [n, want] of [[1, "Confirmed by 1 consecutive check."], [2, "Confirmed by 2 consecutive checks."], [3, "Confirmed by 3 consecutive checks."]]) {
+      for (const kind of ["down", "up"]) {
+        const text = composeMonitorTransitionBody(kind, PROBE_TARGETS[1], { confirmations: n, at: "2026-12-05T17:00:54Z" });
+        assert.ok(text.split("\n").includes(want), `${kind} N=${n} text`);
+        assert.ok(composeEmailHtml(text).includes(`<div>${want}</div>`), `${kind} N=${n} html`);
+      }
+    }
+  });
+
+  it("/test-alert (confirmations: 2) renders the plural in text and html", async () => {
+    for (const kind of ["down", "up"]) {
+      const mail = await render("/test-alert", { body: JSON.stringify({ kind }) });
+      assert.match(mail.text, /^Confirmed by 2 consecutive checks\.$/m);
+      assert.ok(mail.html.includes("<div>Confirmed by 2 consecutive checks.</div>"));
+    }
+  });
+});

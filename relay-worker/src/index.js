@@ -394,6 +394,11 @@ export function monitorSubject(kind, test = false) {
   return `${base}${test ? " (test)" : ""}`;
 }
 
+/** "Confirmed by 1 consecutive check." / "Confirmed by N consecutive checks." (N > 1). */
+export function confirmationsLine(n) {
+  return `Confirmed by ${n} consecutive ${Number(n) > 1 ? "checks" : "check"}.`;
+}
+
 export function composeMonitorTransitionBody(kind, target, info = {}) {
   const lines = [];
   if (info.test) lines.push("TEST: manual test alert, not a real outage.", "");
@@ -404,7 +409,7 @@ export function composeMonitorTransitionBody(kind, target, info = {}) {
   if (info.httpStatus !== undefined) {
     lines.push(`HTTP status: ${info.httpStatus === 0 ? "no response (timeout/network error)" : info.httpStatus}`);
   }
-  if (info.confirmations) lines.push(`Confirmed by ${info.confirmations} consecutive checks.`);
+  if (info.confirmations) lines.push(confirmationsLine(info.confirmations));
   if (info.at) lines.push(`Checked at: ${formatSeattleLabeled(info.at)}`);
   return lines.join("\n");
 }
