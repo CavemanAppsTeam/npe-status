@@ -67,6 +67,12 @@ The Worker authors every outbound subject and body in English. Webhook or API ca
 
 `POST /digest` always sends the fixed English daily digest. Custom `summary` / `text` bodies are ignored.
 
+Times in e-mail copy are English and labeled with the Seattle zone (America/Los_Angeles): the Daily intro says `09:00 Seattle time`, DOWN/UP show `Checked at: Dec 5, 2026, 9:00 AM PST (Seattle time)` and SECURITY shows `Window (Seattle time): Dec 5, 2026, 9:00 AM PST to ...`. The Daily subject keeps the ISO Seattle day: `[NPE] Daily status / 2026-12-05`.
+
+Monitor names in the e-mail are the English names from `.upptimerc.yml` (`NPE production homepage`, `NPE Worker homepage`, `Estimate`, `Services`, `Contact`). Do not rename them there: the Upptime slug (and `history/`) derives from the name.
+
+The HTML part puts every text line in its own block element (one `<div>` per line, so one monitor per line) and escapes every dynamic value (`& < > " '`). It is marked `lang="en"` / `notranslate` (best effort). If a message shows up in Portuguese in the inbox (e.g. "Página inicial do Worker do NPE" for "NPE Worker homepage"), that is the mail client's own "Translate message" feature: the delivered message is English.
+
 ## Manual test alerts ("(test)")
 
 Authenticated `POST /test-alert` with JSON body `{ "kind": "down" }`, `{ "kind": "up" }` or

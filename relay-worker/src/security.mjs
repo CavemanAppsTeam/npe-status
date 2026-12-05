@@ -18,6 +18,7 @@
  */
 
 import { intVar } from "./probes.mjs";
+import { formatSeattleTime } from "./mail-time.mjs";
 
 export const GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 export const SECURITY_COOLDOWN_KEY = "security:v1:cooldown";
@@ -201,7 +202,7 @@ export function composeSecurityBody({ agg, cfg, start, end, reasons, test = fals
   const out = [];
   if (test) out.push("TEST: synthetic data, not a real security event.", "");
   out.push(`NPE security / zone northpacificelectric.com`);
-  out.push(`Window: ${start.toISOString()} to ${end.toISOString()} (${cfg.windowMinutes} min)`);
+  out.push(`Window (Seattle time): ${formatSeattleTime(start)} to ${formatSeattleTime(end)} (${cfg.windowMinutes} min)`);
   out.push(`Triggered by: ${reasons.length ? reasons.join(", ") : "none"}`);
   out.push(
     `Thresholds: firewall events >= ${cfg.firewallThreshold}, HTTP 403/429 >= ${cfg.httpThreshold}`,
