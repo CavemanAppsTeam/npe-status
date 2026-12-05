@@ -36,6 +36,7 @@ import {
   syntheticSecurityAggregates,
 } from "./security.mjs";
 import { safeLog } from "./safe-log.mjs";
+import { formatSeattleLabeled } from "./mail-time.mjs";
 
 // Characters that never belong in a recipient list and are typical console
 // debris: C0/C1 controls (incl. CR/LF/TAB), zero-width chars, bidi marks,
@@ -172,15 +173,34 @@ export function escapeHtml(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
+/**
+ * HTML part of every outbound e-mail. One block element per text line, so a
+ * client-side translator (e.g. Gmail "Translate message") treats each monitor
+ * line as its own unit instead of one <br>-joined paragraph. The message is
+ * marked lang="en" / notranslate (best effort: clients may ignore it).
+ * Every dynamic value is HTML-escaped (& < > " ') before it is interpolated.
+ */
 export function composeEmailHtml(text) {
-  const body = escapeHtml(String(text || "").trim()).replace(/\n/g, "<br>\n");
+  const lines = String(text || "").trim().split(/\r?\n/);
+  const blocks = lines.map((line) =>
+    line.trim() === ""
+      ? `<div style="height:0.75em;line-height:0.75em;">&nbsp;</div>`
+      : `<div>${escapeHtml(line)}</div>`,
+  );
   return [
-    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">`,
-    `<div>${body}</div>`,
+    `<!DOCTYPE html>`,
+    `<html lang="en">`,
+    `<head><meta charset="utf-8"><meta name="google" content="notranslate"><meta http-equiv="Content-Language" content="en"></head>`,
+    `<body class="notranslate" translate="no">`,
+    `<div class="notranslate" translate="no" lang="en" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">`,
+    ...blocks,
     `</div>`,
+    `</body>`,
+    `</html>`,
   ].join("\n");
 }
 
@@ -280,6 +300,11 @@ async function githubRawJson(env, path) {
   return res.json().catch(() => null);
 }
 
+/** Collapse whitespace/newlines so a metric value can never split a monitor line. */
+function oneLine(value) {
+  return String(value).replace(/\s+/g, " ").trim().slice(0, 40) || "?";
+}
+
 export const MONITOR_SUMMARY_HEADING = "Monitors:";
 
 async function buildStatusSummary(env) {
@@ -288,8 +313,8 @@ async function buildStatusSummary(env) {
   for (const m of DIGEST_MONITORS) {
     const up = await githubRawJson(env, `api/${m.slug}/uptime.json`);
     const rt = await githubRawJson(env, `api/${m.slug}/response-time.json`);
-    const upMsg = up && up.message ? String(up.message) : "?";
-    const rtMsg = rt && rt.message ? String(rt.message) : "?";
+    const upMsg = up && up.message ? oneLine(up.message) : "?";
+    const rtMsg = rt && rt.message ? oneLine(rt.message) : "?";
     lines.push(`- ${m.label}: uptime ${upMsg}, response ${rtMsg}`);
     if (up || rt) any = true;
   }
@@ -380,7 +405,7 @@ export function composeMonitorTransitionBody(kind, target, info = {}) {
     lines.push(`HTTP status: ${info.httpStatus === 0 ? "no response (timeout/network error)" : info.httpStatus}`);
   }
   if (info.confirmations) lines.push(`Confirmed by ${info.confirmations} consecutive checks.`);
-  if (info.at) lines.push(`Checked at: ${info.at}`);
+  if (info.at) lines.push(`Checked at: ${formatSeattleLabeled(info.at)}`);
   return lines.join("\n");
 }
 
