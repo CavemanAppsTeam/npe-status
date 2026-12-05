@@ -128,6 +128,19 @@ export async function loadProbeState(kv, slug) {
   }
 }
 
+/**
+ * True when the persisted state must be rewritten. lastCheckedAt is volatile
+ * and ignored, so a steady monitor costs zero KV writes per tick (free plan
+ * allows 1,000 writes/day; 5 targets x 288 ticks would be 1,440).
+ */
+export function probeStateChanged(prev, next) {
+  if (!prev || typeof prev !== "object") return true;
+  for (const k of ["confirmed", "pending", "pendingCount", "changedAt", "lastHttpStatus"]) {
+    if ((prev[k] ?? null) !== (next[k] ?? null)) return true;
+  }
+  return false;
+}
+
 export async function saveProbeState(kv, slug, state) {
   await kv.put(`${PROBE_STATE_PREFIX}${slug}`, JSON.stringify(state));
 }
@@ -169,7 +182,7 @@ export async function runProbes(env, { sendTransition, fetchImpl = fetch, now = 
         continue;
       }
     }
-    await saveProbeState(env.ALERTS, target.slug, state);
+    if (probeStateChanged(prev, state)) await saveProbeState(env.ALERTS, target.slug, state);
     log("log", "probe_checked", {
       slug: target.slug,
       httpStatus: check.httpStatus,
