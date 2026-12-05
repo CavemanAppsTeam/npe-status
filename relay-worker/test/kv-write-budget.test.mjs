@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PROBE_TARGETS, probeStateChanged, runProbes } from "../src/probes.mjs";
@@ -97,4 +98,40 @@ describe("KV write budget (free plan: 1,000 writes/day)", () => {
       }
     });
   }
+
+  it("runProbes with PROBE_CONFIRMATIONS=1: UP recovery on the first good check, one write per transition", async () => {
+    const env = testEnv({ PROBE_CONFIRMATIONS: "1" });
+    const original = globalThis.fetch;
+    let up = true;
+    globalThis.fetch = mockFetch([
+      [isResend, resendOk()],
+      [(url) => PROBE_TARGETS.some((t) => t.url === url), () => new Response("x", { status: up ? 200 : 500 })],
+    ]);
+    const sent = [];
+    const send = async (kind, target) => {
+      if (target.slug === "estimate") sent.push(kind);
+      return { ok: true };
+    };
+    const puts = [];
+    const realPut = env.ALERTS.put.bind(env.ALERTS);
+    env.ALERTS.put = async (k, ...rest) => { if (k === "monitor:v1:estimate") puts.push(k); return realPut(k, ...rest); };
+    try {
+      await runProbes(env, { sendTransition: send }); // baseline up
+      up = false;
+      await runProbes(env, { sendTransition: send });
+      up = true;
+      await runProbes(env, { sendTransition: send });
+      assert.deepEqual(sent, ["down", "up"]);
+      await runProbes(env, { sendTransition: send }); // steady up: no write, no mail
+      assert.deepEqual(sent, ["down", "up"]);
+      assert.equal(puts.length, 3, "baseline + down + up");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("wrangler.toml ships PROBE_CONFIRMATIONS = \"1\" (Gabriel 05/12/2026)", () => {
+    const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+    assert.match(toml, /^PROBE_CONFIRMATIONS = "1"$/m);
+  });
 });

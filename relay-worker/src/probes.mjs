@@ -3,7 +3,8 @@
  *
  * Targets mirror the `sites:` list in .upptimerc.yml (checked by
  * test/probes.test.mjs). A transition is confirmed only after
- * PROBE_CONFIRMATIONS consecutive checks (default 2) agree, and each
+ * PROBE_CONFIRMATIONS consecutive checks agree (wrangler.toml sets 1;
+ * code default 2 if the var is missing), and each
  * confirmed transition sends at most one e-mail (dedupe via KV state).
  *
  * KV key: monitor:v1:<slug>

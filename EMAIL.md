@@ -7,7 +7,7 @@ Standalone email path for this repository. It does **not** depend on Larry-Brain
 ```text
 Cloudflare Worker cron (relay-worker/), 3x/day at 12, 17 and 22 UTC
   → probes the 5 sites listed in .upptimerc.yml
-  → confirms a change after 2 consecutive checks
+  → PROBE_CONFIRMATIONS=1: alerts on the first failed check and recovers on the first good one
   → "[NPE] DOWN / monitor alert" / "[NPE] UP / monitor recovered" via Resend
   → technical-alert recipients from Worker secret ALERT_TO (the Daily status uses DIGEST_TO)
 

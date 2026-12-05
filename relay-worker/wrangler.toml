@@ -17,7 +17,7 @@ enabled = true
 # to stay inside the Workers KV free-plan budget:
 #   12:00, 17:00, 22:00 UTC = 09:00, 14:00, 19:00 BRT.
 # The scheduled handler dispatches:
-#   every run       -> uptime probes (5 sites, 2 consecutive checks to confirm)
+#   every run       -> uptime probes (5 sites, PROBE_CONFIRMATIONS=1: alert on first failure)
 #   minute % 15 = 0 -> security aggregates (Cloudflare GraphQL Analytics)
 #   first run at/after 09:00 Seattle -> daily digest (17 UTC = 09:00 PST,
 #                      10:00 PDT; KV marker digest-sent:<day> prevents duplicates)
@@ -33,7 +33,9 @@ crons = ["0 12,17,22 * * *"]
 # Zone ID of northpacificelectric.com (dashboard > zone overview > API > Zone ID).
 # Identifier, not a credential; placeholder until Gabriel fills it.
 CF_ZONE_TAG = "REPLACE_WITH_NPE_ZONE_ID"
-PROBE_CONFIRMATIONS = "2"
+# Gabriel, 05/12/2026 13:00 BRT: "PROBE_CONFIRMATIONS 1, avisa na primeira falha".
+# With 3 runs/day, N=2 would delay a DOWN alert by 5 to 19 h.
+PROBE_CONFIRMATIONS = "1"
 PROBE_TIMEOUT_MS = "10000"
 SECURITY_WINDOW_MINUTES = "15"
 SECURITY_FIREWALL_EVENTS_THRESHOLD = "50"

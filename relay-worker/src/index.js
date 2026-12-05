@@ -14,7 +14,7 @@
  * GET  /health      — ok (includes recipientCount)
  * POST /test-alert  — { kind: "down"|"up"|"security" } send one "(test)" email (auth)
  * Cron: 3x/day, 12,17,22 UTC (single cron trigger in wrangler.toml) —
- *   every run      : uptime probes on the 5 .upptimerc.yml sites (2 checks to confirm)
+ *   every run      : uptime probes on the 5 .upptimerc.yml sites (PROBE_CONFIRMATIONS=1 in wrangler.toml: alert on first failure)
  *   minute % 15==0 : security aggregates from Cloudflare GraphQL Analytics
  *   first run >= 09:00 Seattle (America/Los_Angeles): daily digest (KV dedupe)
  *
