@@ -13,13 +13,17 @@ invocation_logs = true
 [observability.issues]
 enabled = true
 
-# One cron trigger every 5 minutes. The scheduled handler dispatches:
+# Three runs a day (Gabriel, 05/12/2026 12:24 BRT: "3 checks ao dia somente"),
+# to stay inside the Workers KV free-plan budget:
+#   12:00, 17:00, 22:00 UTC = 09:00, 14:00, 19:00 BRT.
+# The scheduled handler dispatches:
 #   every run       -> uptime probes (5 sites, 2 consecutive checks to confirm)
 #   minute % 15 = 0 -> security aggregates (Cloudflare GraphQL Analytics)
-#   09:00 Seattle   -> daily digest (KV marker digest-sent:<day> prevents duplicates)
+#   first run at/after 09:00 Seattle -> daily digest (17 UTC in PST, 22 UTC
+#                      in PDT; KV marker digest-sent:<day> prevents duplicates)
 # This replaces the previous ["0 16 * * *", "0 17 * * *"] digest-only triggers.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["0 12,17,22 * * *"]
 
 # Non-secret configuration. Secrets go ONLY through `wrangler secret put`:
 #   UPTIME_RELAY_TOKEN, RESEND_API_KEY, GITHUB_TOKEN, ALERT_TO (technical alerts),
