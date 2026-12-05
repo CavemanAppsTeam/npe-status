@@ -1,5 +1,5 @@
 /**
- * Uptime probes run by the relay cron (every 5 minutes).
+ * Uptime probes run by the relay cron (3x/day: 12, 17, 22 UTC).
  *
  * Targets mirror the `sites:` list in .upptimerc.yml (checked by
  * test/probes.test.mjs). A transition is confirmed only after
@@ -8,7 +8,9 @@
  *
  * KV key: monitor:v1:<slug>
  *   { confirmed: "up"|"down"|null, pending: "up"|"down"|null,
- *     pendingCount: n, changedAt: iso, lastCheckedAt: iso, lastHttpStatus: n }
+ *     pendingCount: n, changedAt: iso, lastHttpStatus: n }
+ * Written only when confirmed/pending/pendingCount change (lastCheckedAt is
+ * not stored; lastHttpStatus is refreshed only on those writes).
  */
 
 export const PROBE_TARGETS = [
