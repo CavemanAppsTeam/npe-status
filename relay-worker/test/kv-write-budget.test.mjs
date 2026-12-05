@@ -21,6 +21,24 @@ const allUp = () =>
   ]);
 
 describe("KV write budget (free plan: 1,000 writes/day)", () => {
+  it("an outage with fluctuating HTTP codes writes only on pending/confirm steps", async () => {
+    const { env, counts } = countingEnv();
+    const original = globalThis.fetch;
+    const codes = [500, 503, 0, 502, 500, 503];
+    let i = 0;
+    globalThis.fetch = mockFetch([
+      [isResend, resendOk()],
+      [(url) => PROBE_TARGETS.some((t) => t.url === url), () => new Response("x", { status: codes[i % codes.length] })],
+    ]);
+    try {
+      for (; i < codes.length; i += 1) await runProbes(env, { sendTransition: async () => ({ ok: true }) });
+      // tick1: pending down (1), tick2: confirmed down (1), ticks 3-6: steady -> 0
+      assert.equal(counts.put, PROBE_TARGETS.length * 2);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
   it("steady 'up' ticks cost zero writes after the baseline", async () => {
     const { env, counts } = countingEnv();
     const original = globalThis.fetch;
@@ -33,16 +51,21 @@ describe("KV write budget (free plan: 1,000 writes/day)", () => {
         await runProbes(env, { sendTransition: async () => ({ ok: true }) });
       }
       assert.equal(counts.put, 0);
+      for (const t of PROBE_TARGETS) {
+        const stored = JSON.parse(env.ALERTS.store.get(`monitor:v1:${t.slug}`));
+        assert.equal("lastCheckedAt" in stored, false);
+      }
     } finally {
       globalThis.fetch = original;
     }
   });
 
-  it("probeStateChanged ignores lastCheckedAt only", () => {
+  it("probeStateChanged compares only confirmed/pending/pendingCount", () => {
     const a = { confirmed: "up", pending: null, pendingCount: 0, changedAt: "t0", lastCheckedAt: "t1", lastHttpStatus: 200 };
     assert.equal(probeStateChanged(a, { ...a, lastCheckedAt: "t2" }), false);
     assert.equal(probeStateChanged(a, { ...a, pending: "down", pendingCount: 1 }), true);
-    assert.equal(probeStateChanged(a, { ...a, lastHttpStatus: 503 }), true);
+    assert.equal(probeStateChanged(a, { ...a, lastHttpStatus: 503 }), false);
+    assert.equal(probeStateChanged(a, { ...a, confirmed: "down" }), true);
     assert.equal(probeStateChanged(null, a), true);
   });
 });
