@@ -276,3 +276,45 @@ describe("confirmations wording", () => {
     }
   });
 });
+
+describe("confirmations: 0 and undefined (AppSec BAIXA-1)", () => {
+  it("confirmations 0 or undefined: no 'Confirmed by' line in DOWN/UP text and html", () => {
+    for (const confirmations of [0, undefined]) {
+      for (const kind of ["down", "up"]) {
+        const info = { at: "2026-12-05T17:00:54Z", httpStatus: 503 };
+        if (confirmations !== undefined) info.confirmations = confirmations;
+        const text = composeMonitorTransitionBody(kind, PROBE_TARGETS[1], info);
+        assert.ok(!text.includes("Confirmed by"), `${kind} confirmations=${confirmations} text`);
+        assert.ok(!text.includes("undefined"), `${kind} confirmations=${confirmations} text`);
+        assert.ok(!composeEmailHtml(text).includes("Confirmed by"), `${kind} confirmations=${confirmations} html`);
+      }
+    }
+  });
+
+  it("confirmationsLine(0) called directly is plural; only 1 is singular", async () => {
+    const { confirmationsLine } = await import("../src/index.js");
+    assert.equal(confirmationsLine(0), "Confirmed by 0 consecutive checks.");
+    assert.equal(confirmationsLine(1), "Confirmed by 1 consecutive check.");
+    assert.equal(confirmationsLine(2), "Confirmed by 2 consecutive checks.");
+  });
+});
+
+describe("SECURITY text/plain: API values stay on one line (AppSec INFO-2)", () => {
+  it("paths/countries/actions/statuses with CR/LF cannot split or fake a line", () => {
+    const agg = syntheticSecurityAggregates();
+    agg.firewall.paths = [{ key: "/a\n- Fake path: 999\r\n", count: 1 }];
+    agg.firewall.actions = [{ key: "block\nHTTP 403/429 responses: 0", count: 2 }];
+    agg.http.countries = [{ key: "US\r\nCountries:\n- XX", count: "3\n- YY: 4" }];
+    agg.http.statuses = [{ key: "403\t\n429", count: 1 }];
+    const text = composeSecurityBody({ agg, cfg: securityConfig({}), start: new Date(0), end: new Date(60000), reasons: ["firewall-events"] });
+    const lines = text.split("\n");
+    assert.ok(!text.includes("\r"));
+    assert.ok(!lines.includes("- Fake path: 999"));
+    assert.ok(lines.includes("- /a - Fake path: 999: 1"));
+    assert.ok(lines.includes("- block HTTP 403/429 responses: 0: 2"));
+    assert.ok(lines.includes("- US Countries: - XX: 3 - YY: 4"));
+    assert.ok(lines.includes("- 403 429: 1"));
+    assert.equal(lines.filter((l) => l.startsWith("HTTP 403/429 responses:")).length, 1);
+    assert.equal(lines.filter((l) => l === "Countries:").length, 2);
+  });
+});
