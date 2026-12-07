@@ -17,9 +17,7 @@ enabled = true
 # to stay inside the Workers KV free-plan budget:
 #   12:00, 17:00, 22:00 UTC = 09:00, 14:00, 19:00 BRT.
 # The scheduled handler dispatches:
-#   every run       -> uptime probes (4 sites, PROBE_CONFIRMATIONS=1: alert on first failure)
-#                      Retired production hostname
-#                      https://north-pacific-electric.gabriel-049.workers.dev/ is not probed.
+#   every run       -> uptime probes (5 sites, PROBE_CONFIRMATIONS=1: alert on first failure)
 #   minute % 15 = 0 -> security aggregates (Cloudflare GraphQL Analytics)
 #   first run at/after 09:00 Seattle -> daily digest (17 UTC = 09:00 PST,
 #                      10:00 PDT; KV marker digest-sent:<day> prevents duplicates)

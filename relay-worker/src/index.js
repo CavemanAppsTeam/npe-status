@@ -14,7 +14,7 @@
  * GET  /health      — ok (includes recipientCount)
  * POST /test-alert  — { kind: "down"|"up"|"security" } send one "(test)" email (auth)
  * Cron: 3x/day, 12,17,22 UTC (single cron trigger in wrangler.toml) —
- *   every run      : uptime probes on the 4 .upptimerc.yml sites (PROBE_CONFIRMATIONS=1 in wrangler.toml: alert on first failure)
+ *   every run      : uptime probes on the 5 .upptimerc.yml sites (PROBE_CONFIRMATIONS=1 in wrangler.toml: alert on first failure)
  *   minute % 15==0 : security aggregates from Cloudflare GraphQL Analytics
  *   first run >= 09:00 Seattle (America/Los_Angeles): daily digest (KV dedupe)
  *
@@ -276,7 +276,13 @@ async function sendAlertEmail(env, text) {
   return sendEmail(env, subjectFromText(text), composeAlertBody(kind, summary));
 }
 
-const DIGEST_MONITORS = PROBE_TARGETS.map((target) => ({ slug: target.slug, label: target.name }));
+const DIGEST_MONITORS = [
+  { slug: "npe-production-homepage", label: "NPE production homepage" },
+  { slug: "npe-worker-homepage", label: "NPE Worker homepage" },
+  { slug: "estimate", label: "Estimate" },
+  { slug: "services", label: "Services" },
+  { slug: "contact", label: "Contact" },
+];
 
 async function githubRawJson(env, path) {
   const token = String(env.GITHUB_TOKEN || "").trim();

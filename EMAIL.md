@@ -5,25 +5,20 @@ Standalone email path for this repository. It does **not** depend on Larry-Brain
 ## Flow
 
 ```text
-Cloudflare Worker cron (relay-worker/)
-  crons = ["0 12,17,22 * * *"]
-  → probes the four active custom-domain targets in .upptimerc.yml
-    (NPE production homepage, Estimate, Services, Contact)
+Cloudflare Worker cron (relay-worker/), 3x/day at 12, 17 and 22 UTC
+  → probes the 5 sites listed in .upptimerc.yml
   → PROBE_CONFIRMATIONS=1: alerts on the first failed check and recovers on the first good one
   → "[NPE] DOWN / monitor alert" / "[NPE] UP / monitor recovered" via Resend
-  → technical-alert recipients from Worker secret ALERT_TO only
+  → technical-alert recipients from Worker secret ALERT_TO (the Daily status uses DIGEST_TO)
 
-Security aggregates run on those same ticks, because each cron fires at UTC minute 0
-and the handler runs security when the UTC minute modulo 15 is 0.
+Cloudflare Worker cron (relay-worker/), every 15 minutes (same 5-minute trigger)
   → Cloudflare GraphQL Analytics (firewallEventsAdaptive + httpRequestsAdaptiveGroups 403/429)
   → "[NPE] SECURITY / ..." via Resend, aggregates only, cooldown in KV
-  → recipients from ALERT_TO only
 
 Daily digest (always, all monitors up or down):
-  Same cron 0 12,17,22 * * *. First tick at or after 09:00 Seattle time
-  (America/Los_Angeles) sends the digest; later ticks that day are skipped.
+  Worker cron, 09:00 Seattle time (America/Los_Angeles)
   → sendDailyDigest
-  → recipients from DIGEST_TO only (not ALERT_TO; no fallback)
+  → same recipients
 
 Upptime (GitHub Actions) remains the status page and history.
 Its custom-webhook notification to the relay is NOT used for auth anymore (see below).
@@ -32,16 +27,6 @@ Every alert and digest email includes only the monitor results
 (uptime + response time for each site). No Status page, repo, or
 internal setup notes are appended.
 ```
-
-The four active targets are custom-domain URLs on `https://northpacificelectric.com/`
-(homepage, `/estimate/`, `/services/`, `/contact/`). The old production Worker
-hostname `https://north-pacific-electric.gabriel-049.workers.dev/` is retired and
-is not a current monitor. Production `wrangler.jsonc` in
-`CavemanAppsTeam/north-pacific-electric-prod` sets `workers_dev` false and
-`preview_urls` false, so that hostname is intentionally disabled. Production is
-only `https://northpacificelectric.com/`, and `www` redirects to that apex. That
-hostname is not the relay. The independent relay
-`https://npe-uptime-relay.gabriel-049.workers.dev` is a different service and stays.
 
 Email is sent **only** through Resend. There is no Mailchannels fallback and no parallel n8n alert path.
 
@@ -84,9 +69,9 @@ The Worker authors every outbound subject and body in English. Webhook or API ca
 
 Times in e-mail copy are English and labeled with the Seattle zone (America/Los_Angeles): the Daily intro says `09:00 Seattle time`, DOWN/UP show `Checked at: Dec 5, 2026, 9:00 AM PST (Seattle time)` and SECURITY shows `Window (Seattle time): Dec 5, 2026, 9:00 AM PST to ...`. The Daily subject keeps the ISO Seattle day: `[NPE] Daily status / 2026-12-05`.
 
-Monitor names in the e-mail are the English names of the four active custom-domain targets from `.upptimerc.yml` (`NPE production homepage`, `Estimate`, `Services`, `Contact`). Do not rename them there: the Upptime slug (and `history/`) derives from the name. `NPE Worker homepage` is not a current monitor name.
+Monitor names in the e-mail are the English names from `.upptimerc.yml` (`NPE production homepage`, `NPE Worker homepage`, `Estimate`, `Services`, `Contact`). Do not rename them there: the Upptime slug (and `history/`) derives from the name.
 
-The HTML part puts every text line in its own block element (one `<div>` per line, so one monitor per line) and escapes every dynamic value (`& < > " '`). It is marked `lang="en"` / `notranslate` (best effort). If a message shows up in Portuguese in the inbox, that is the mail client's own "Translate message" feature: the delivered message is English.
+The HTML part puts every text line in its own block element (one `<div>` per line, so one monitor per line) and escapes every dynamic value (`& < > " '`). It is marked `lang="en"` / `notranslate` (best effort). If a message shows up in Portuguese in the inbox (e.g. "Página inicial do Worker do NPE" for "NPE Worker homepage"), that is the mail client's own "Translate message" feature: the delivered message is English.
 
 ## Manual test alerts ("(test)")
 
