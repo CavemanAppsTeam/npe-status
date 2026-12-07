@@ -58,14 +58,12 @@ uptime relay. It stays. Do not confuse the two hostnames.
 
 ## Incident history
 
-The recorded 404 is kept in
-`docs/incidents/2026-12-06-retired-worker-monitor/`. That copy was taken from
-`history/npe-worker-homepage.yml` at commit
-`97cb781713da1e4ca472ee2745408157bb550d02` (`status: down`, `code: 404`).
+The false partial outage is kept in two places:
 
-Upptime's summary run deletes `history/<slug>.yml` after a site is removed from
-`.upptimerc.yml`, so the live history file is not the retained record. The
-archive is. It is not a live monitor.
+- `history/npe-worker-homepage.yml` (Upptime history; status `down`, code `404`)
+- `docs/incidents/2026-12-06-retired-worker-monitor/` (archive of that file and
+  the `npe-worker-homepage` summary entry from commit
+  `97cb781713da1e4ca472ee2745408157bb550d02`)
 
 That archive is not a live monitor. GitHub issue #4 stays open until a later
 approved close.
