@@ -28,7 +28,7 @@ With [Upptime](https://upptime.js.org), you can get your own unlimited and free 
 
 ## Email alerts (Resend)
 
-Failure webhooks and the daily digest are handled by the Worker in [`relay-worker/`](./relay-worker/) and documented in [`EMAIL.md`](./EMAIL.md). Tokens and recipient emails stay in a local secrets file outside git; sync with `scripts/sync-secrets.ps1`.
+Active monitoring is the four `northpacificelectric.com` URLs. The `workers.dev` production hostname is retired. The generated table above is historical until the next Upptime run; the live status badge still records a partial outage from that history. Alerts and the daily digest are handled by the Worker in [`relay-worker/`](./relay-worker/) and documented in [`EMAIL.md`](./EMAIL.md).
 
 ## 📄 License
 

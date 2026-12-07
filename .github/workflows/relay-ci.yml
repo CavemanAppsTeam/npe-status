@@ -6,10 +6,12 @@ on:
     paths:
       - "relay-worker/**"
       - ".github/workflows/relay-ci.yml"
+      - ".upptimerc.yml"
   pull_request:
     paths:
       - "relay-worker/**"
       - ".github/workflows/relay-ci.yml"
+      - ".upptimerc.yml"
 
 jobs:
   relay:
