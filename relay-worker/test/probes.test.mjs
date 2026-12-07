@@ -367,12 +367,12 @@ describe("Retired worker config artifacts", () => {
     assert.equal(existsSync(new URL("../../assets/npe-logo-200.webp", import.meta.url)), true);
   });
 
-  it("keeps retired history and the incident copy, with code 404", () => {
-    const historyUrl = new URL("../../history/npe-worker-homepage.yml", import.meta.url);
+  it("keeps the retired incident archive with code 404", () => {
     const incidentUrl = new URL("../../docs/incidents/2026-12-06-retired-worker-monitor/npe-worker-homepage.yml", import.meta.url);
-    assert.equal(existsSync(historyUrl), true);
     assert.equal(existsSync(incidentUrl), true);
-    assert.equal(readFileSync(historyUrl, "utf8").includes("code: 404"), true);
+    assert.equal(readFileSync(incidentUrl, "utf8").includes("code: 404"), true);
+    // Upptime deletes history/<slug>.yml when the site leaves .upptimerc.yml.
+    assert.equal(readRepo("../../history/summary.json").includes(RETIRED_SLUG), false);
   });
 });
 

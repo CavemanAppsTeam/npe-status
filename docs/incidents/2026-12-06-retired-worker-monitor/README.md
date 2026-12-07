@@ -6,9 +6,12 @@ This folder is **not** a live monitor. It snapshots commit
 
 ## What is archived
 
-- `npe-worker-homepage.yml` is a byte-for-byte copy of the committed
+- `npe-worker-homepage.yml` is a byte-for-byte copy of
   `history/npe-worker-homepage.yml` at that commit. It still records
-  `status: down` and `code: 404`. The file in `history/` is unchanged.
+  `status: down` and `code: 404`.
+- Upptime's later summary commit removed `history/npe-worker-homepage.yml`
+  because the site is no longer in `.upptimerc.yml`. This archive is the
+  retained copy.
 - `summary-entry.json` is the object in `history/summary.json` whose slug is
   `npe-worker-homepage`. It was extracted without modifying
   `history/summary.json`.
