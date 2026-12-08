@@ -29,7 +29,6 @@ function assertNoPortuguese(label, value) {
 
 const GH_METRICS = {
   "npe-production-homepage": ["100%", "157 ms"],
-  "npe-worker-homepage": ["100%", "235 ms"],
   estimate: ["100%", "104 ms"],
   services: ["100%", "86 ms"],
   contact: ["100%", "89 ms"],
@@ -148,14 +147,14 @@ describe("Daily: one line per monitor", () => {
       monitorLines,
       [
         "- NPE production homepage: uptime 100%, response 157 ms",
-        "- NPE Worker homepage: uptime 100%, response 235 ms",
         "- Estimate: uptime 100%, response 104 ms",
         "- Services: uptime 100%, response 86 ms",
         "- Contact: uptime 100%, response 89 ms",
       ],
     );
-    // "NPE Worker homepage" and "Estimate" never share a line.
-    assert.ok(!lines.some((l) => l.includes("NPE Worker homepage") && l.includes("Estimate")));
+    assert.equal(monitorLines.length, PROBE_TARGETS.length);
+    assert.equal(daily.text.includes("NPE Worker homepage"), false);
+    assert.equal(daily.html.includes("NPE Worker homepage"), false);
     assert.ok(!daily.text.includes("\r"));
   });
 
@@ -163,14 +162,15 @@ describe("Daily: one line per monitor", () => {
     const daily = await render("/digest");
     const blocks = [...daily.html.matchAll(/<div>([^<]*)<\/div>/g)].map((m) => m[1]);
     const monitorBlocks = blocks.filter((b) => b.startsWith("- "));
-    assert.equal(monitorBlocks.length, 5);
-    assert.equal(monitorBlocks[1], "- NPE Worker homepage: uptime 100%, response 235 ms");
-    assert.equal(monitorBlocks[2], "- Estimate: uptime 100%, response 104 ms");
+    assert.equal(monitorBlocks.length, 4);
+    assert.equal(monitorBlocks[1], "- Estimate: uptime 100%, response 104 ms");
+    assert.equal(monitorBlocks[2], "- Services: uptime 100%, response 86 ms");
+    assert.equal(daily.html.includes("NPE Worker homepage"), false);
     assert.ok(!daily.html.includes("<br"));
   });
 
   it("long names stay on one line and are never glued to the next monitor", () => {
-    const long = "NPE Worker homepage ".repeat(12).trim();
+    const long = "NPE production homepage ".repeat(12).trim();
     const text = `Monitors:\n- ${long}: uptime 100%, response 235 ms\n- Estimate: uptime 100%, response 104 ms`;
     const lines = text.split("\n");
     assert.equal(lines.length, 3);
@@ -187,7 +187,7 @@ describe("Daily: one line per monitor", () => {
       ghOverrides: { estimate: ["100%\n- Fake: uptime 0%\r\nx", "104\nms"] },
     });
     const monitorLines = daily.text.split("\n").filter((l) => l.startsWith("- "));
-    assert.equal(monitorLines.length, 5);
+    assert.equal(monitorLines.length, 4);
     assert.ok(!daily.text.includes("Fake: uptime 0%\n"));
     assert.ok(!daily.text.includes("\r"));
   });

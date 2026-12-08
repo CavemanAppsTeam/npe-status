@@ -34,3 +34,45 @@ powershell -File scripts/smoke-relay-health.ps1
 ## Workers observability
 
 `relay-worker/wrangler.toml` enables Cloudflare Workers Logs and Issues for `npe-uptime-relay`. After deploy, review errors in the Cloudflare dashboard under Workers → npe-uptime-relay → Observability / Logs. Check at least weekly for elevated exception or 5xx rates.
+
+## Custom-domain-only production
+
+Production for North Pacific Electric is the custom domain only:
+`https://northpacificelectric.com/`. The `www` hostname redirects to that apex.
+Active monitors are the four URLs on that domain (homepage, `/estimate/`,
+`/services/`, `/contact/`).
+
+Do not enable `workers_dev` or `preview_urls` on the production Worker. An HTTP
+404 from a disabled `workers.dev` hostname is not uptime, and must not be
+treated as up.
+
+## Retired hostname and the relay
+
+`https://north-pacific-electric.gabriel-049.workers.dev/` is the retired
+production Worker hostname. Production `wrangler.jsonc` in
+`CavemanAppsTeam/north-pacific-electric-prod` sets `workers_dev` false and
+`preview_urls` false, so that URL is intentionally disabled.
+
+`https://npe-uptime-relay.gabriel-049.workers.dev` is a different service: the
+uptime relay. It stays. Do not confuse the two hostnames.
+
+## Incident history
+
+The recorded 404 is kept in
+`docs/incidents/2026-12-06-retired-worker-monitor/`. That copy was taken from
+`history/npe-worker-homepage.yml` at commit
+`97cb781713da1e4ca472ee2745408157bb550d02` (`status: down`, `code: 404`).
+
+Upptime's summary run deletes `history/<slug>.yml` after a site is removed from
+`.upptimerc.yml`, so the live history file is not the retained record. The
+archive is. It is not a live monitor.
+
+That archive is not a live monitor. GitHub issue #4 stays open until a later
+approved close.
+
+## Changing probe targets
+
+Future target changes must update `.upptimerc.yml` and `PROBE_TARGETS` in
+`relay-worker/src/probes.mjs` together. `relay-worker/test/probes.test.mjs`
+compares the two lists (name and URL, same order). Do not enable `workers_dev`,
+and do not treat HTTP 404 as up.
