@@ -16,7 +16,6 @@
 
 export const PROBE_TARGETS = [
   { slug: "npe-production-homepage", name: "NPE production homepage", url: "https://northpacificelectric.com/" },
-  { slug: "npe-worker-homepage", name: "NPE Worker homepage", url: "https://north-pacific-electric.gabriel-049.workers.dev/" },
   { slug: "estimate", name: "Estimate", url: "https://northpacificelectric.com/estimate/" },
   { slug: "services", name: "Services", url: "https://northpacificelectric.com/services/" },
   { slug: "contact", name: "Contact", url: "https://northpacificelectric.com/contact/" },

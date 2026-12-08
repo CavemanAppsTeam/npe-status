@@ -18,24 +18,6 @@
     "dailyMinutesDown": {}
   },
   {
-    "name": "NPE Worker homepage",
-    "url": "https://north-pacific-electric.gabriel-049.workers.dev/",
-    "icon": "https://icons.duckduckgo.com/ip3/north-pacific-electric.gabriel-049.workers.dev.ico",
-    "slug": "npe-worker-homepage",
-    "status": "down",
-    "uptime": "100.00%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "100.00%",
-    "uptimeMonth": "100.00%",
-    "uptimeYear": "100.00%",
-    "time": 184,
-    "timeDay": 110,
-    "timeWeek": 203,
-    "timeMonth": 184,
-    "timeYear": 184,
-    "dailyMinutesDown": {}
-  },
-  {
     "name": "Estimate",
     "url": "https://northpacificelectric.com/estimate/",
     "icon": "https://icons.duckduckgo.com/ip3/northpacificelectric.com.ico",
