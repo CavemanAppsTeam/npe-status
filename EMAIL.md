@@ -34,14 +34,9 @@ internal setup notes are appended.
 ```
 
 The four active targets are custom-domain URLs on `https://northpacificelectric.com/`
-(homepage, `/estimate/`, `/services/`, `/contact/`). The old production Worker
-hostname `https://north-pacific-electric.gabriel-049.workers.dev/` is retired and
-is not a current monitor. Production `wrangler.jsonc` in
-`CavemanAppsTeam/north-pacific-electric-prod` sets `workers_dev` false and
-`preview_urls` false, so that hostname is intentionally disabled. Production is
-only `https://northpacificelectric.com/`, and `www` redirects to that apex. That
-hostname is not the relay. The independent relay
-`https://npe-uptime-relay.gabriel-049.workers.dev` is a different service and stays.
+(homepage, `/estimate/`, `/services/`, `/contact/`). Production is only
+`https://northpacificelectric.com/`, and `www` redirects to that apex. The relay is a
+separate Worker and is not a probe target.
 
 Email is sent **only** through Resend. There is no Mailchannels fallback and no parallel n8n alert path.
 
@@ -84,7 +79,7 @@ The Worker authors every outbound subject and body in English. Webhook or API ca
 
 Times in e-mail copy are English and labeled with the Seattle zone (America/Los_Angeles): the Daily intro says `09:00 Seattle time`, DOWN/UP show `Checked at: Dec 5, 2026, 9:00 AM PST (Seattle time)` and SECURITY shows `Window (Seattle time): Dec 5, 2026, 9:00 AM PST to ...`. The Daily subject keeps the ISO Seattle day: `[NPE] Daily status / 2026-12-05`.
 
-Monitor names in the e-mail are the English names of the four active custom-domain targets from `.upptimerc.yml` (`NPE production homepage`, `Estimate`, `Services`, `Contact`). Do not rename them there: the Upptime slug (and `history/`) derives from the name. `NPE Worker homepage` is not a current monitor name.
+Monitor names in the e-mail are the English names of the four active custom-domain targets from `.upptimerc.yml` (`NPE production homepage`, `Estimate`, `Services`, `Contact`). Do not rename them there: the Upptime slug (and `history/`) derives from the name.
 
 The HTML part puts every text line in its own block element (one `<div>` per line, so one monitor per line) and escapes every dynamic value (`& < > " '`). It is marked `lang="en"` / `notranslate` (best effort). If a message shows up in Portuguese in the inbox, that is the mail client's own "Translate message" feature: the delivered message is English.
 
