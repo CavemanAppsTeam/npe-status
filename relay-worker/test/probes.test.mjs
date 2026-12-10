@@ -11,7 +11,8 @@ import {
 import { isResend, memoryKV, mockFetch, resendBodies, resendOk, testEnv } from "./helpers.mjs";
 
 const T0 = "2026-12-04T12:00:00.000Z";
-const RETIRED_HOST = "north-pacific-electric.gabriel-049.workers.dev";
+// Any workers.dev host of the production Worker (never a probe target).
+const RETIRED_HOST_RE = /north-pacific-electric\.[a-z0-9-]+\.workers\.dev/i;
 const RETIRED_SLUG = "npe-worker-homepage";
 const RETIRED_LABEL = "NPE Worker homepage";
 const LOGO_URL = "https://cavemanappsteam.github.io/npe-status/npe-logo-200.webp";
@@ -42,8 +43,8 @@ describe("Probe targets match .upptimerc.yml", () => {
     const logo = /^\s*logoUrl:\s*(\S+)/m.exec(yml);
     assert.ok(logo, "logoUrl missing");
     const serialized = JSON.stringify(PROBE_TARGETS);
-    assert.equal(serialized.includes(RETIRED_HOST), false);
-    assert.equal(logo[1].includes(RETIRED_HOST), false);
+    assert.equal(RETIRED_HOST_RE.test(serialized), false);
+    assert.equal(RETIRED_HOST_RE.test(logo[1]), false);
     assert.equal(PROBE_TARGETS.some((t) => t.slug === RETIRED_SLUG), false);
   });
 });
@@ -238,7 +239,7 @@ describe("runProbes end to end with mocked fetch/KV", () => {
     const original = globalThis.fetch;
     const fm = mockFetch([
       [isResend, resendOk()],
-      [(url) => url.includes(RETIRED_HOST), () => new Response("", { status: 404 })],
+      [(url) => RETIRED_HOST_RE.test(url), () => new Response("", { status: 404 })],
       [(url) => PROBE_TARGETS.some((t) => t.url === url), () => new Response("", { status: 200 })],
     ]);
     globalThis.fetch = fm;
@@ -254,7 +255,7 @@ describe("runProbes end to end with mocked fetch/KV", () => {
       assert.equal(results.some((r) => r.transition === "up"), false);
       assert.deepEqual(sent, []);
       assert.equal(resendBodies(fm.calls).length, 0);
-      assert.equal(fm.calls.some((c) => c.url.includes(RETIRED_HOST)), false);
+      assert.equal(fm.calls.some((c) => RETIRED_HOST_RE.test(c.url)), false);
       assert.equal(env.ALERTS.store.get(retiredKey), retiredValue);
     } finally {
       globalThis.fetch = original;
@@ -367,11 +368,13 @@ describe("Retired worker config artifacts", () => {
     assert.equal(existsSync(new URL("../../assets/npe-logo-200.webp", import.meta.url)), true);
   });
 
-  it("keeps the retired incident archive with code 404", () => {
-    const incidentUrl = new URL("../../docs/incidents/2026-12-06-retired-worker-monitor/npe-worker-homepage.yml", import.meta.url);
-    assert.equal(existsSync(incidentUrl), true);
-    assert.equal(readFileSync(incidentUrl, "utf8").includes("code: 404"), true);
+  it("keeps the retired monitor out of .upptimerc.yml and the generated history", () => {
+    const yml = readRepo("../../.upptimerc.yml");
+    assert.equal(RETIRED_HOST_RE.test(yml), false);
+    assert.equal(yml.includes(RETIRED_LABEL), false);
+    assert.equal(yml.includes(RETIRED_SLUG), false);
     // Upptime deletes history/<slug>.yml when the site leaves .upptimerc.yml.
+    assert.equal(existsSync(new URL(`../../history/${RETIRED_SLUG}.yml`, import.meta.url)), false);
     assert.equal(readRepo("../../history/summary.json").includes(RETIRED_SLUG), false);
   });
 });

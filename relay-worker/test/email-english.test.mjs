@@ -100,7 +100,7 @@ describe("every e-mail type is English only", () => {
     assert.throws(() => assertNoPortuguese("x", "Página inicial do Worker do NPE"));
     assert.throws(() => assertNoPortuguese("x", "Estimativa"));
     assert.throws(() => assertNoPortuguese("x", "site caiu"));
-    assertNoPortuguese("x", "NPE Worker homepage: uptime 100%, response 235 ms");
+    assertNoPortuguese("x", "Estimate: uptime 100%, response 235 ms");
   });
 });
 
