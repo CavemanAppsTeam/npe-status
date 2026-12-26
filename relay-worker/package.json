@@ -1,9 +1,0 @@
-{
-  "name": "npe-uptime-relay",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test",
-    "check:kv-preview": "node scripts/check-kv-preview.mjs"
-  }
-}
